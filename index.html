@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocuExtract — Document Data Extraction</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+/* ── Top Navbar ── */
+.top-nav { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1040; }
+.top-nav .brand { font-size: 18px; font-weight: 700; letter-spacing: -.3px; display: flex; align-items: center; gap: 8px; margin-right: 24px; color: #111827; text-decoration: none; cursor: pointer; }
+.top-nav .brand .brand-icon { width: 32px; height: 32px; background: #4f6ef7; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; }
+.top-nav .nav-items { display: flex; gap: 4px; }
+.top-nav .nav-items a { display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 14px; color: #6b7280; text-decoration: none; border-radius: 6px; font-weight: 500; transition: color .15s, background .15s; }
+.top-nav .nav-items a:hover { color: #111827; background: #f3f4f6; }
+.top-nav .nav-items a.active { color: #111827; }
+.top-nav .search-box { margin-left: auto; position: relative; }
+.top-nav .search-box input { width: 220px; padding: 7px 12px 7px 34px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; background: #f9fafb; color: #111827; }
+.top-nav .search-box input::placeholder { color: #9ca3af; }
+.top-nav .search-box i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 14px; }
+.top-nav .nav-right { display: flex; align-items: center; gap: 12px; margin-left: 16px; }
+.top-nav .btn-upload { background: #4f6ef7; color: #fff; border: none; padding: 7px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.top-nav .btn-upload:hover { background: #4060e0; }
+.icon-btn { background: none; border: none; color: #6b7280; font-size: 18px; cursor: pointer; padding: 4px; }
+.top-nav .avatar { width: 32px; height: 32px; border-radius: 50%; background: #e5e7eb; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #374151; }
+
+/* ── Sub Header (Document Detail) ── */
+.sub-header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+.sub-header .back-link { color: #6b7280; text-decoration: none; font-size: 14px; display: flex; align-items: center; gap: 4px; font-weight: 500; cursor: pointer; }
+.sub-header .back-link:hover { color: #111827; }
+.sub-header .doc-title { font-size: 18px; font-weight: 600; color: #111827; }
+.sub-header .type-badge { border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 10px; font-size: 13px; font-weight: 500; color: #374151; background: #fff; }
+.sub-header .actions { margin-left: auto; display: flex; gap: 8px; }
+
+/* ── Split Panel Layout ── */
+.split-panel { display: flex; height: calc(100vh - 56px - 53px); overflow: hidden; }
+.doc-preview-panel { width: 50%; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; background: #fff; }
+.doc-preview-header { padding: 8px 16px; font-size: 13px; color: #6b7280; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f3f4f6; }
+.doc-preview-body { flex: 1; overflow-y: auto; padding: 24px; background: #f9fafb; display: flex; justify-content: center; }
+.doc-placeholder { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; width: 100%; max-width: 500px; padding: 40px 32px; }
+.doc-placeholder .line { height: 8px; background: #e5e7eb; border-radius: 4px; margin-bottom: 10px; }
+.doc-placeholder .line.short { width: 60%; }
+.doc-placeholder .line.medium { width: 80%; }
+.doc-placeholder .line.heading { height: 14px; width: 40%; background: #1f2937; margin-bottom: 20px; border-radius: 4px; }
+.doc-placeholder .line.highlight { background: #fcd34d; width: 30%; height: 10px; margin-bottom: 14px; }
+
+.right-panel { width: 50%; display: flex; flex-direction: column; background: #fff; }
+
+/* ── Right Panel Tabs ── */
+.panel-tabs { display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid #e5e7eb; }
+.panel-tabs .tab-item { padding: 14px 16px; font-size: 14px; font-weight: 500; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s; text-decoration: none; }
+.panel-tabs .tab-item:hover { color: #111827; }
+.panel-tabs .tab-item.active { color: #4f6ef7; border-bottom-color: #4f6ef7; }
+.panel-tabs .tab-right { margin-left: auto; }
+.panel-tabs .json-toggle { color: #6b7280; font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; display: flex; align-items: center; gap: 4px; }
+.panel-tabs .json-toggle:hover { color: #111827; }
+
+.panel-content { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* ── Datapoints: Datapoint Cards ── */
+.section-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; margin-bottom: 16px; }
+.dp-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px 20px; margin-bottom: 12px; transition: box-shadow .15s; cursor: default; }
+.dp-card:hover { box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.dp-card .dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.dp-card .dp-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af; }
+.dp-card .dp-confidence { font-size: 13px; font-weight: 600; color: #6b7280; }
+.dp-card .dp-value { font-size: 16px; font-weight: 500; color: #111827; }
+.dp-card .dp-value input { border: none; background: none; font-size: 16px; font-weight: 500; color: #111827; width: 100%; padding: 0; outline: none; }
+.dp-card .dp-value input:focus { border-bottom: 1px solid #4f6ef7; }
+
+/* ── Model Comparison ── */
+.cmp-table { font-size: 14px; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.cmp-table th { font-weight: 500; color: #6b7280; padding: 14px 16px; }
+.cmp-table td { padding: 14px 16px; font-family: 'SF Mono', 'Consolas', monospace; font-size: 13px; }
+.cmp-table td.cmp-field { font-family: inherit; font-size: 14px; font-weight: 600; color: #111827; }
+.cmp-table td.cmp-val-match { color: #16a34a; }
+.cmp-table td.cmp-val-diff { color: #ea580c; }
+
+/* ── Entities Tab ── */
+.entity-section-label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #374151; margin-bottom: 12px; }
+.entity-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px 20px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: box-shadow .15s; }
+.entity-card:hover { box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.entity-card .entity-name { font-size: 15px; font-weight: 500; color: #111827; }
+.entity-card .entity-role { font-size: 13px; color: #9ca3af; margin-top: 2px; }
+.entity-card .chevron { color: #d1d5db; font-size: 16px; }
+
+/* ── Activity Log ── */
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before { content: ''; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: #e5e7eb; }
+.timeline-item { position: relative; padding-bottom: 24px; }
+.timeline-item:last-child { padding-bottom: 0; }
+.timeline-item .dot { position: absolute; left: -24px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: #4f6ef7; border: 2px solid #fff; box-shadow: 0 0 0 2px #4f6ef7; }
+.timeline-item .event-title { font-size: 15px; font-weight: 500; color: #111827; }
+.timeline-item .event-meta { font-size: 13px; color: #9ca3af; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+
+/* ── JSON View ── */
+pre.json-view { background: #1f2937; color: #e5e7eb; padding: 20px; border-radius: 10px; font-size: 13px; overflow-x: auto; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+pre.json-view .key { color: #93c5fd; }
+pre.json-view .string { color: #86efac; }
+pre.json-view .number { color: #fcd34d; }
+pre.json-view .bool { color: #f9a8d4; }
+pre.json-view .null { color: #6b7280; }
+
+/* ── File Type Icons ── */
+.file-icon { width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; color: #fff; }
+.file-icon-pdf { background: #ef4444; }
+.file-icon-csv { background: #22c55e; }
+.file-icon-png { background: #8b5cf6; }
+.file-icon-jpg { background: #f59e0b; }
+.file-icon-docx { background: #3b82f6; }
+.file-icon-xlsx { background: #10b981; }
+.file-icon-tiff { background: #6366f1; }
+.file-icon-default { background: #6b7280; }
+
+/* ── Ingest Widget ── */
+.ingest-widget { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.ingest-tabs { display: flex; align-items: center; gap: 0; padding: 0 8px; border-bottom: 1px solid #e5e7eb; overflow-x: auto; }
+.ingest-tab { display: flex; align-items: center; gap: 6px; padding: 14px 16px; font-size: 14px; font-weight: 500; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color .15s; text-decoration: none; }
+.ingest-tab:hover { color: #111827; }
+.ingest-tab.active { color: #4f6ef7; border-bottom-color: #4f6ef7; }
+.ingest-tab i { font-size: 15px; }
+.ingest-body { padding: 24px; }
+
+/* ── Ingest: Upload Zone ── */
+.ingest-upload-zone { border: 2px dashed #dee2e6; border-radius: 10px; padding: 48px 40px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; }
+.ingest-upload-zone:hover { border-color: #c5cad0; }
+.ingest-upload-zone.dragover { border-color: #4f6ef7; background: #eef2ff; }
+.ingest-upload-zone .upload-icon { font-size: 40px; color: #9ca3af; margin-bottom: 8px; }
+
+/* ── Ingest: Panel Content ── */
+.ingest-panel h6 { font-size: 15px; font-weight: 600; color: #111827; margin-bottom: 12px; }
+.ingest-panel .form-control { border-radius: 8px; font-size: 14px; }
+.ingest-panel .btn-ingest { background: #4f6ef7; color: #fff; border: none; padding: 7px 18px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.ingest-panel .btn-ingest:hover { background: #4060e0; }
+.ingest-panel .copy-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; font-family: 'SF Mono','Consolas',monospace; font-size: 13px; color: #374151; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ingest-panel .copy-box button { background: none; border: none; color: #6b7280; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+.ingest-panel .copy-box button:hover { color: #111827; }
+.ingest-panel .provider-grid { display: flex; gap: 16px; flex-wrap: wrap; }
+.ingest-panel .provider-btn { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px 24px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: #374151; cursor: pointer; background: #fff; transition: box-shadow .15s, border-color .15s; }
+.ingest-panel .provider-btn:hover { box-shadow: 0 1px 4px rgba(0,0,0,.06); border-color: #d1d5db; }
+.ingest-panel pre { background: #1f2937; color: #e5e7eb; padding: 16px; border-radius: 10px; font-size: 13px; overflow-x: auto; line-height: 1.6; }
+.ingest-panel .qr-placeholder { width: 160px; height: 160px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+.ingest-panel .qr-placeholder i { font-size: 64px; color: #d1d5db; }
+
+/* ── Document List ── */
+.doc-list-widget { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.doc-list-header { padding: 20px 24px 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.doc-list-header .dlh-title { font-size: 16px; font-weight: 600; color: #111827; }
+.doc-list-header .dlh-sub { font-size: 13px; color: #9ca3af; margin-top: 2px; }
+.doc-list-header .dlh-filter { position: relative; }
+.doc-list-header .dlh-filter input { width: 200px; padding: 7px 12px 7px 34px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 13px; background: #fff; color: #111827; }
+.doc-list-header .dlh-filter input::placeholder { color: #9ca3af; }
+.doc-list-header .dlh-filter i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: 13px; }
+.doc-list-cols { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 80px; padding: 0 24px 10px; font-size: 12px; font-weight: 500; color: #9ca3af; }
+.doc-list-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 80px; align-items: center; padding: 14px 24px; border-top: 1px solid #f3f4f6; cursor: pointer; transition: background .1s; }
+.doc-list-row:hover { background: #f9fafb; }
+.doc-list-row .dl-name { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: #111827; min-width: 0; }
+.doc-list-row .dl-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-list-row .dl-icon { width: 36px; height: 36px; border-radius: 8px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #9ca3af; font-size: 16px; }
+.doc-list-row .dl-type { font-size: 13px; }
+.doc-list-row .dl-type-badge { display: inline-block; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 10px; font-size: 12px; font-weight: 500; color: #374151; background: #fff; }
+.doc-list-row .dl-date { font-size: 13px; color: #6b7280; }
+.dl-status-badge { display: inline-block; border-radius: 6px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
+.dl-status-processing { background: #eff6ff; color: #2563eb; }
+.dl-status-review { background: #fffbeb; color: #d97706; }
+.dl-status-complete { background: #ecfdf5; color: #059669; }
+.doc-list-row .dl-actions { text-align: right; }
+.doc-list-row .dl-actions button { background: none; border: none; color: #9ca3af; font-size: 16px; cursor: pointer; padding: 4px; }
+.doc-list-row .dl-actions button:hover { color: #374151; }
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .split-panel { flex-direction: column; height: auto; }
+  .doc-preview-panel, .right-panel { width: 100%; }
+  .doc-preview-panel { max-height: 300px; }
+  .doc-list-cols, .doc-list-row { grid-template-columns: 2fr 1fr 1fr 1fr 60px; }
+}
+@media (max-width: 640px) {
+  .doc-list-cols, .doc-list-row { grid-template-columns: 1fr 1fr; }
+  .doc-list-cols > :nth-child(3),
+  .doc-list-cols > :nth-child(5),
+  .doc-list-row .dl-date,
+  .doc-list-row .dl-actions { display: none; }
+}
+</style>
+</head>
+<body class="bg-body-tertiary" style="overflow:hidden">
+
+<!-- ═══ Top Navigation ═══ -->
+<header class="top-nav">
+  <a class="brand" onclick="showDashboard()">
+    <span class="brand-icon"><i class="bi bi-file-earmark-text-fill"></i></span>
+    DocuExtract
+  </a>
+  <div class="nav-items">
+    <a href="#" class="active" id="nav-documents" onclick="event.preventDefault();showDashboard()"><i class="bi bi-file-earmark"></i> Documents</a>
+    <a href="#"><i class="bi bi-gear"></i> Settings</a>
+  </div>
+  <div class="search-box">
+    <i class="bi bi-search"></i>
+    <input type="text" placeholder="Search...">
+  </div>
+  <div class="nav-right">
+    <button class="btn-upload" onclick="document.getElementById('file-input').click()"><i class="bi bi-cloud-arrow-up"></i> Upload</button>
+    <button class="icon-btn"><i class="bi bi-bell"></i></button>
+    <div class="avatar">JD</div>
+  </div>
+  <input type="file" id="file-input" class="d-none" multiple>
+</header>
+
+<!-- ═══ Dashboard View ═══ -->
+<div id="view-dashboard" style="overflow-y:auto;height:calc(100vh - 56px)">
+  <div class="container-fluid p-4" style="max-width:1200px">
+    <div id="ingest-container" class="mb-4"></div>
+    <div class="doc-list-widget">
+      <div class="doc-list-header">
+        <div>
+          <div class="dlh-title">Project Documents</div>
+          <div class="dlh-sub" id="doc-count"></div>
+        </div>
+        <div class="dlh-filter">
+          <i class="bi bi-search"></i>
+          <input type="text" placeholder="Filter files..." id="doc-filter" oninput="filterDocs()">
+        </div>
+      </div>
+      <div class="doc-list-cols">
+        <span>Document Name</span>
+        <span>Type</span>
+        <span>Upload Date</span>
+        <span>Status</span>
+        <span style="text-align:right">Actions</span>
+      </div>
+      <div id="doc-list-body"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Document Detail View ═══ -->
+<div id="view-detail" style="display:none">
+  <!-- Sub Header -->
+  <div class="sub-header">
+    <a class="back-link" onclick="showDashboard()"><i class="bi bi-chevron-left"></i> Back</a>
+    <span class="doc-title" id="detail-doc-name"></span>
+    <span class="type-badge" id="detail-doc-type"></span>
+    <div class="actions">
+      <button class="btn btn-outline-secondary btn-sm" style="border-radius:8px"><i class="bi bi-arrow-clockwise me-1"></i>Re-process</button>
+      <button class="btn btn-sm text-white" style="background:#4f6ef7;border-radius:8px" onclick="saveExtracted()"><i class="bi bi-save me-1"></i>Save Changes</button>
+    </div>
+  </div>
+
+  <!-- Split Panel -->
+  <div class="split-panel">
+    <!-- Left: Document Preview -->
+    <div class="doc-preview-panel">
+      <div class="doc-preview-header">
+        <span>Page 1 of 5</span>
+        <button class="icon-btn" style="font-size:16px"><i class="bi bi-download"></i></button>
+      </div>
+      <div class="doc-preview-body">
+        <div class="doc-placeholder">
+          <div class="line heading"></div>
+          <div class="line"></div>
+          <div class="line medium"></div>
+          <div class="line highlight"></div>
+          <div class="line"></div>
+          <div class="line short"></div>
+          <div class="line"></div>
+          <div class="line medium"></div>
+          <div class="line"></div>
+          <div class="line short"></div>
+          <div class="line"></div>
+          <div class="line medium"></div>
+          <div class="line"></div>
+          <div class="line"></div>
+          <div class="line short"></div>
+          <div class="line medium"></div>
+          <div class="line"></div>
+          <div class="line short"></div>
+          <div class="line"></div>
+          <div class="line medium"></div>
+          <div class="line"></div>
+          <div class="line"></div>
+          <div class="line short"></div>
+          <div class="line medium"></div>
+          <div class="line"></div>
+          <div class="line short"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Tabbed Content -->
+    <div class="right-panel">
+      <div class="panel-tabs" id="detail-tabs">
+        <a class="tab-item active" data-tab="extraction">Datapoints</a>
+        <a class="tab-item" data-tab="entities">Entities</a>
+        <a class="tab-item" data-tab="activity">Activity Log</a>
+        <div class="tab-right">
+          <a class="json-toggle" onclick="toggleJSON()"><i class="bi bi-code-slash"></i> JSON</a>
+        </div>
+      </div>
+
+      <div class="panel-content" id="panel-content">
+        <!-- Datapoints -->
+        <div class="tab-pane" id="tab-extraction"></div>
+        <!-- Entities -->
+        <div class="tab-pane d-none" id="tab-entities"></div>
+        <!-- Activity Log -->
+        <div class="tab-pane d-none" id="tab-activity"></div>
+        <!-- JSON Overlay -->
+        <div class="tab-pane d-none" id="tab-json"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// Mock Data
+// ═══════════════════════════════════════════════════════════
+const DOCUMENT_TYPES = [
+  'Deed of Trust','Promissory Note','Settlement Statement','Power of Attorney',
+  'Mortgage Agreement','Lease Agreement','Purchase Agreement','Title Insurance Policy','Invoice'
+];
+
+const MOCK_DOCS = [
+  {
+    id: 1, name: 'Smith_DeedOfTrust_2024.pdf', type: 'Deed of Trust',
+    status: 'complete', date: '2025-12-18', pages: 8,
+    extracted: {
+      'Grantor': { value: 'John A. Smith', confidence: 99, models: { claude: 'John A. Smith', gemini: 'John A. Smith', openai: 'John A. Smith' } },
+      'Grantee': { value: 'First National Bank', confidence: 99, models: { claude: 'First National Bank', gemini: 'First National Bank', openai: 'First National Bank' } },
+      'Property Address': { value: '742 Evergreen Terrace, Springfield, IL 62704', confidence: 97, models: { claude: '742 Evergreen Terrace, Springfield, IL 62704', gemini: '742 Evergreen Terrace, Springfield IL 62704', openai: '742 Evergreen Terrace, Springfield, IL 62704' } },
+      'Loan Amount': { value: '$385,000.00', confidence: 99, models: { claude: '$385,000.00', gemini: '$385,000', openai: '$385,000.00' } },
+      'Interest Rate': { value: '6.25%', confidence: 99, models: { claude: '6.25%', gemini: '6.25%', openai: '6.25%' } },
+      'Maturity Date': { value: '2054-12-01', confidence: 98, models: { claude: '2054-12-01', gemini: '12/01/2054', openai: '2054-12-01' } },
+      'Trustee': { value: 'Midwest Title Co.', confidence: 95, models: { claude: 'Midwest Title Co.', gemini: 'Midwest Title Company', openai: 'Midwest Title Co' } },
+      'Recording Date': { value: '2024-12-20', confidence: 98, models: { claude: '2024-12-20', gemini: '12/20/2024', openai: '2024-12-20' } },
+    },
+    subjects: {
+      contacts: [
+        { name: 'John A. Smith', role: 'Grantor / Borrower' },
+        { name: 'Maria L. Smith', role: 'Co-Borrower' },
+        { name: 'Robert Chen', role: 'Notary Public' },
+      ],
+      entities: [
+        { name: 'First National Bank', role: 'Lender / Grantee' },
+        { name: 'Midwest Title Co.', role: 'Trustee' },
+      ],
+      properties: [
+        { name: '742 Evergreen Terrace, Springfield, IL 62704', role: 'Subject Property' },
+      ]
+    },
+    activity: [
+      { time: '2025-12-18 09:12:04', event: 'Document Uploaded', user: 'John Doe' },
+      { time: '2025-12-18 09:12:06', event: 'Classified as "Deed of Trust" (97%)', user: 'System' },
+      { time: '2025-12-18 09:12:08', event: 'Extraction Started', user: 'System' },
+      { time: '2025-12-18 09:12:14', event: 'Claude Extraction Complete', user: 'System' },
+      { time: '2025-12-18 09:12:18', event: 'Gemini Extraction Complete', user: 'System' },
+      { time: '2025-12-18 09:12:21', event: 'OpenAI Extraction Complete', user: 'System' },
+      { time: '2025-12-18 09:13:01', event: 'Disagreements Detected on 4 Fields', user: 'System' },
+      { time: '2025-12-18 10:45:30', event: 'Trustee Value Confirmed', user: 'John Doe' },
+      { time: '2025-12-18 10:46:12', event: 'All Fields Confirmed — Complete', user: 'John Doe' },
+    ]
+  },
+  {
+    id: 2, name: 'Johnson_PromissoryNote.docx', type: 'Promissory Note',
+    status: 'review', date: '2026-01-15', pages: 4,
+    extracted: {
+      'Borrower': { value: 'Angela Johnson', confidence: 97, models: { claude: 'Angela Johnson', gemini: 'Angela Johnson', openai: 'Angela M. Johnson' } },
+      'Lender': { value: 'Pacific Credit Union', confidence: 99, models: { claude: 'Pacific Credit Union', gemini: 'Pacific Credit Union', openai: 'Pacific Credit Union' } },
+      'Principal Amount': { value: '$220,000.00', confidence: 99, models: { claude: '$220,000.00', gemini: '$220,000', openai: '$220,000.00' } },
+      'Interest Rate': { value: '5.75%', confidence: 96, models: { claude: '5.75%', gemini: '5.75%', openai: '5.8%' } },
+      'Payment Frequency': { value: 'Monthly', confidence: 99, models: { claude: 'Monthly', gemini: 'Monthly', openai: 'Monthly' } },
+      'First Payment Date': { value: '2026-03-01', confidence: 98, models: { claude: '2026-03-01', gemini: '03/01/2026', openai: '2026-03-01' } },
+      'Maturity Date': { value: '2056-02-01', confidence: 99, models: { claude: '2056-02-01', gemini: '2056-02-01', openai: '2056-02-01' } },
+      'Late Fee': { value: '5% of payment', confidence: 92, models: { claude: '5% of payment', gemini: '5%', openai: '5% of monthly payment' } },
+    },
+    subjects: {
+      contacts: [
+        { name: 'Angela Johnson', role: 'Borrower' },
+        { name: 'David Park', role: 'Loan Officer' },
+      ],
+      entities: [
+        { name: 'Pacific Credit Union', role: 'Lender' },
+      ],
+      properties: [
+        { name: '1500 Oak Boulevard, Portland, OR 97205', role: 'Subject Property' },
+      ]
+    },
+    activity: [
+      { time: '2026-01-15 14:22:10', event: 'Document Uploaded', user: 'Amanda Park' },
+      { time: '2026-01-15 14:22:12', event: 'Classified as "Promissory Note" (94%)', user: 'System' },
+      { time: '2026-01-15 14:22:14', event: 'Extraction Started', user: 'System' },
+      { time: '2026-01-15 14:22:20', event: 'Claude Extraction Complete', user: 'System' },
+      { time: '2026-01-15 14:22:26', event: 'Gemini Extraction Complete', user: 'System' },
+      { time: '2026-01-15 14:22:30', event: 'OpenAI Extraction Complete', user: 'System' },
+      { time: '2026-01-15 14:23:00', event: 'Disagreements Detected on 3 Fields', user: 'System' },
+    ]
+  },
+  {
+    id: 3, name: 'Reeves_Settlement_HUD1.png', type: 'Settlement Statement',
+    status: 'processing', date: '2026-02-02', pages: 12,
+    extracted: {
+      'Buyer': { value: 'Thomas Reeves', confidence: 97, models: { claude: 'Thomas Reeves', gemini: 'Thomas J. Reeves', openai: 'Thomas Reeves' } },
+      'Seller': { value: 'Greenfield Homes LLC', confidence: 98, models: { claude: 'Greenfield Homes LLC', gemini: 'Greenfield Homes, LLC', openai: 'Greenfield Homes LLC' } },
+      'Property Address': { value: '88 Magnolia Drive, Austin, TX 78701', confidence: 97, models: { claude: '88 Magnolia Drive, Austin, TX 78701', gemini: '88 Magnolia Dr, Austin, TX 78701', openai: '88 Magnolia Drive, Austin, TX 78701' } },
+      'Sale Price': { value: '$540,000.00', confidence: 99, models: { claude: '$540,000.00', gemini: '$540,000', openai: '$540,000.00' } },
+      'Loan Amount': { value: '$432,000.00', confidence: 99, models: { claude: '$432,000.00', gemini: '$432,000.00', openai: '$432,000.00' } },
+      'Closing Date': { value: '2026-02-10', confidence: 98, models: { claude: '2026-02-10', gemini: '02/10/2026', openai: '2026-02-10' } },
+      'Settlement Agent': { value: 'Lone Star Title', confidence: 95, models: { claude: 'Lone Star Title', gemini: 'Lone Star Title Co', openai: 'Lone Star Title' } },
+    },
+    subjects: {
+      contacts: [
+        { name: 'Thomas Reeves', role: 'Buyer' },
+        { name: 'Linda Greenfield', role: 'Seller Representative' },
+        { name: 'Samantha Ortiz', role: 'Settlement Agent' },
+      ],
+      entities: [
+        { name: 'Greenfield Homes LLC', role: 'Seller' },
+        { name: 'Lone Star Title', role: 'Settlement Agent' },
+        { name: 'Austin Mortgage Corp', role: 'Lender' },
+      ],
+      properties: [
+        { name: '88 Magnolia Drive, Austin, TX 78701', role: 'Subject Property' },
+      ]
+    },
+    activity: [
+      { time: '2026-02-02 11:05:33', event: 'Document Uploaded', user: 'Samantha Ortiz' },
+      { time: '2026-02-02 11:05:35', event: 'Classified as "Settlement Statement" (91%)', user: 'System' },
+      { time: '2026-02-02 11:05:37', event: 'Extraction Started', user: 'System' },
+      { time: '2026-02-02 11:05:44', event: 'Claude Extraction Complete', user: 'System' },
+      { time: '2026-02-02 11:05:50', event: 'Gemini Extraction Complete', user: 'System' },
+      { time: '2026-02-02 11:05:55', event: 'OpenAI Processing...', user: 'System' },
+    ]
+  },
+  {
+    id: 4, name: 'Garcia_PowerOfAttorney.jpg', type: 'Power of Attorney',
+    status: 'review', date: '2026-01-28', pages: 3,
+    extracted: {
+      'Principal': { value: 'Carlos Garcia', confidence: 97, models: { claude: 'Carlos Garcia', gemini: 'Carlos A. Garcia', openai: 'Carlos Garcia' } },
+      'Agent': { value: 'Elena Garcia', confidence: 96, models: { claude: 'Elena Garcia', gemini: 'Elena Garcia', openai: 'Elena M. Garcia' } },
+      'POA Type': { value: 'Durable', confidence: 94, models: { claude: 'Durable', gemini: 'Durable General', openai: 'Durable' } },
+      'Effective Date': { value: '2026-01-25', confidence: 98, models: { claude: '2026-01-25', gemini: '01/25/2026', openai: '2026-01-25' } },
+      'Jurisdiction': { value: 'State of California', confidence: 95, models: { claude: 'State of California', gemini: 'California', openai: 'State of California' } },
+      'Notary': { value: 'Patricia Wynn', confidence: 99, models: { claude: 'Patricia Wynn', gemini: 'Patricia Wynn', openai: 'Patricia Wynn' } },
+    },
+    subjects: {
+      contacts: [
+        { name: 'Carlos Garcia', role: 'Principal' },
+        { name: 'Elena Garcia', role: 'Agent / Attorney-in-Fact' },
+        { name: 'Patricia Wynn', role: 'Notary Public' },
+      ],
+      entities: [],
+      properties: []
+    },
+    activity: [
+      { time: '2026-01-28 08:30:11', event: 'Document Uploaded', user: 'Elena Garcia' },
+      { time: '2026-01-28 08:30:13', event: 'Classified as "Power of Attorney" (99%)', user: 'System' },
+      { time: '2026-01-28 08:30:15', event: 'Extraction Started', user: 'System' },
+      { time: '2026-01-28 08:30:22', event: 'Claude Extraction Complete', user: 'System' },
+      { time: '2026-01-28 08:30:28', event: 'Gemini Extraction Complete', user: 'System' },
+      { time: '2026-01-28 08:30:33', event: 'OpenAI Extraction Complete', user: 'System' },
+      { time: '2026-01-28 08:31:00', event: 'Disagreements Detected on 3 Fields', user: 'System' },
+    ]
+  },
+  {
+    id: 5, name: 'Q4_Financial_Summary.xlsx', type: 'Settlement Statement',
+    status: 'complete', date: '2026-01-10', pages: 3,
+    extracted: {
+      'Report Period': { value: 'Q4 2025', confidence: 99, models: { claude: 'Q4 2025', gemini: 'Q4 2025', openai: 'Q4 2025' } },
+      'Total Revenue': { value: '$1,245,000.00', confidence: 98, models: { claude: '$1,245,000.00', gemini: '$1,245,000', openai: '$1,245,000.00' } },
+      'Net Income': { value: '$312,500.00', confidence: 97, models: { claude: '$312,500.00', gemini: '$312,500.00', openai: '$312,500' } },
+    },
+    subjects: { contacts: [], entities: [{ name: 'Greenfield Homes LLC', role: 'Reporting Entity' }], properties: [] },
+    activity: [
+      { time: '2026-01-10 09:00:00', event: 'Document Uploaded', user: 'John Doe' },
+      { time: '2026-01-10 09:00:05', event: 'Auto-Approved High Confidence', user: 'System' },
+    ]
+  },
+  {
+    id: 6, name: 'Lease_Addendum_TenantList.csv', type: 'Lease Agreement',
+    status: 'review', date: '2026-01-22', pages: 1,
+    extracted: {
+      'Landlord': { value: 'Summit Property Group', confidence: 98, models: { claude: 'Summit Property Group', gemini: 'Summit Property Group', openai: 'Summit Property Group' } },
+      'Tenant Count': { value: '24', confidence: 95, models: { claude: '24', gemini: '24 tenants', openai: '24' } },
+      'Effective Date': { value: '2026-02-01', confidence: 99, models: { claude: '2026-02-01', gemini: '02/01/2026', openai: '2026-02-01' } },
+    },
+    subjects: { contacts: [{ name: 'Rachel Kim', role: 'Property Manager' }], entities: [{ name: 'Summit Property Group', role: 'Landlord' }], properties: [{ name: '200 Commerce Blvd, Denver, CO 80202', role: 'Leased Property' }] },
+    activity: [
+      { time: '2026-01-22 16:10:00', event: 'Document Uploaded', user: 'Rachel Kim' },
+      { time: '2026-01-22 16:10:04', event: 'Classified as "Lease Agreement" (88%)', user: 'System' },
+      { time: '2026-01-22 16:10:30', event: 'Claude Extraction Complete', user: 'System' },
+      { time: '2026-01-22 16:10:38', event: 'Gemini Extraction Complete', user: 'System' },
+      { time: '2026-01-22 16:10:45', event: 'OpenAI Extraction Complete', user: 'System' },
+    ]
+  },
+  {
+    id: 7, name: 'PropertySurvey_Lot42.tiff', type: 'Title Insurance Policy',
+    status: 'processing', date: '2026-02-01', pages: 2,
+    extracted: {
+      'Parcel Number': { value: '042-118-005', confidence: 93, models: { claude: '042-118-005', gemini: '042-118-05', openai: '042-118-005' } },
+      'Survey Date': { value: '2026-01-29', confidence: 97, models: { claude: '2026-01-29', gemini: '01/29/2026', openai: '2026-01-29' } },
+    },
+    subjects: { contacts: [{ name: 'Mark Torres', role: 'Surveyor' }], entities: [], properties: [{ name: 'Lot 42, Block 7, Mesa Verde', role: 'Surveyed Parcel' }] },
+    activity: [
+      { time: '2026-02-01 13:20:00', event: 'Document Uploaded', user: 'Mark Torres' },
+      { time: '2026-02-01 13:20:02', event: 'OCR Processing Started', user: 'System' },
+    ]
+  }
+];
+
+const STATUS_LABEL = { processing: 'Processing', review: 'Review Needed', complete: 'Completed' };
+let currentDoc = null;
+let jsonVisible = false;
+
+// ═══════════════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════════════
+let activeIngest = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderDashboard();
+  renderIngestOptions();
+  setupUploadZone();
+  setupTabs();
+});
+
+// ═══════════════════════════════════════════════════════════
+// Dashboard
+// ═══════════════════════════════════════════════════════════
+function renderDashboard(filter) {
+  const body = document.getElementById('doc-list-body');
+  body.innerHTML = '';
+  const statusOrder = { processing: 0, review: 1, complete: 2 };
+  let sorted = [...MOCK_DOCS].sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
+  if (filter) {
+    const q = filter.toLowerCase();
+    sorted = sorted.filter(d => d.name.toLowerCase().includes(q) || d.type.toLowerCase().includes(q));
+  }
+  sorted.forEach(doc => {
+    const row = document.createElement('div');
+    row.className = 'doc-list-row';
+    row.onclick = () => showDetail(doc.id);
+    row.innerHTML = `
+      <div class="dl-name">
+        <div class="dl-icon"><i class="bi bi-file-earmark-text"></i></div>
+        <span>${esc(doc.name)}</span>
+      </div>
+      <div class="dl-type"><span class="dl-type-badge">${esc(doc.type)}</span></div>
+      <div class="dl-date">${doc.date}</div>
+      <div><span class="dl-status-badge dl-status-${doc.status}">${STATUS_LABEL[doc.status] || cap(doc.status)}</span></div>
+      <div class="dl-actions"><button onclick="event.stopPropagation();showDetail(${doc.id})"><i class="bi bi-three-dots"></i></button></div>`;
+    body.appendChild(row);
+  });
+  document.getElementById('doc-count').textContent = `All files associated with this project. ${sorted.length} documents.`;
+}
+
+function filterDocs() {
+  const val = document.getElementById('doc-filter').value.trim();
+  renderDashboard(val || undefined);
+}
+
+function showDashboard() {
+  currentDoc = null;
+  document.getElementById('view-dashboard').style.display = '';
+  document.getElementById('view-detail').style.display = 'none';
+  document.body.style.overflow = 'hidden';
+}
+
+// ═══════════════════════════════════════════════════════════
+// Ingest Options (tab bar)
+// ═══════════════════════════════════════════════════════════
+const INGEST_TABS = [
+  { id: 'attach',  icon: 'bi-paperclip',       title: 'Attach' },
+  { id: 'url',     icon: 'bi-link-45deg',      title: 'URL' },
+  { id: 'email',   icon: 'bi-envelope',        title: 'Email' },
+  { id: 'chrome',  icon: 'bi-browser-chrome',  title: 'Chrome Plugin' },
+  { id: 'cloud',   icon: 'bi-cloud',           title: 'Cloud Connect' },
+  { id: 'mobile',  icon: 'bi-phone',           title: 'Mobile Capture' },
+  { id: 'api',     icon: 'bi-code-slash',      title: 'API' },
+];
+
+function renderIngestOptions() {
+  const container = document.getElementById('ingest-container');
+  let tabs = '<div class="ingest-tabs">';
+  INGEST_TABS.forEach(t => {
+    tabs += `<a class="ingest-tab${t.id === 'attach' ? ' active' : ''}" data-ingest="${t.id}" onclick="switchIngestTab('${t.id}')"><i class="bi ${t.icon}"></i> ${t.title}</a>`;
+  });
+  tabs += '</div>';
+  container.innerHTML = `<div class="ingest-widget">${tabs}<div class="ingest-body" id="ingest-body"></div></div>`;
+  renderIngestBody('attach');
+}
+
+function switchIngestTab(id) {
+  document.querySelectorAll('.ingest-tab').forEach(t => t.classList.toggle('active', t.dataset.ingest === id));
+  activeIngest = id;
+  renderIngestBody(id);
+}
+
+function renderIngestBody(type) {
+  const body = document.getElementById('ingest-body');
+  body.innerHTML = `<div class="ingest-panel">${getIngestContent(type)}</div>`;
+
+  // Setup drag-drop for the attach zone
+  if (type === 'attach') {
+    const zone = body.querySelector('.ingest-upload-zone');
+    if (zone) {
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+    }
+  }
+}
+
+function getIngestContent(type) {
+  switch (type) {
+    case 'attach':
+      return `<div class="ingest-upload-zone" onclick="document.getElementById('file-input').click()">
+        <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+        <p class="text-secondary mt-2 mb-1"><strong>Drag & drop files here</strong> or click to browse</p>
+        <p class="text-secondary small mb-2">Supports PDF, DOCX, images, and scanned documents</p>
+        <button class="btn btn-primary btn-sm" style="background:#4f6ef7;border-color:#4f6ef7" onclick="event.stopPropagation();document.getElementById('file-input').click()">Choose Files</button>
+      </div>`;
+
+    case 'url':
+      return `<h6>Fetch from URL</h6>
+        <p class="text-muted small mb-3">Enter the web address of the document you want to import.</p>
+        <div class="d-flex gap-2">
+          <input type="url" class="form-control" placeholder="https://example.com/document.pdf" id="ingest-url-input">
+          <button class="btn-ingest" onclick="ingestUrl()">Fetch</button>
+        </div>`;
+
+    case 'email':
+      return `<h6>Forward Documents via Email</h6>
+        <p class="text-muted small mb-3">Send documents as attachments to your unique forwarding address. They'll appear automatically.</p>
+        <div class="copy-box">
+          <span>docs-abc123@ingest.docuextract.com</span>
+          <button onclick="copyText('docs-abc123@ingest.docuextract.com')" title="Copy"><i class="bi bi-clipboard"></i></button>
+        </div>`;
+
+    case 'chrome':
+      return `<h6>Chrome Extension</h6>
+        <p class="text-muted small mb-3">Capture web pages and online documents directly from your browser with one click.</p>
+        <button class="btn-ingest" onclick="showToast('Extension install would launch here')"><i class="bi bi-download me-2"></i>Add to Chrome</button>`;
+
+    case 'cloud':
+      return `<h6>Connect Cloud Storage</h6>
+        <p class="text-muted small mb-3">Import files directly from your preferred cloud storage provider.</p>
+        <div class="provider-grid">
+          <button class="provider-btn" onclick="showToast('Google Drive connect would launch here')"><i class="bi bi-google" style="color:#4285f4"></i> Google Drive</button>
+          <button class="provider-btn" onclick="showToast('Dropbox connect would launch here')"><i class="bi bi-dropbox" style="color:#0061fe"></i> Dropbox</button>
+          <button class="provider-btn" onclick="showToast('OneDrive connect would launch here')"><i class="bi bi-microsoft" style="color:#0078d4"></i> OneDrive</button>
+          <button class="provider-btn" onclick="showToast('Box connect would launch here')"><i class="bi bi-box" style="color:#0061d5"></i> Box</button>
+        </div>`;
+
+    case 'mobile':
+      return `<h6>Mobile Capture</h6>
+        <p class="text-muted small mb-3">Scan and upload documents using your phone's camera.</p>
+        <div class="qr-placeholder"><i class="bi bi-qr-code"></i></div>
+        <p class="text-muted small text-center mb-0">Scan this QR code with your phone to start capturing documents.</p>`;
+
+    case 'api':
+      return `<h6>API Integration</h6>
+        <p class="text-muted small mb-3">Send documents to DocuExtract programmatically using the REST API.</p>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">Endpoint</label>
+          <div class="copy-box">
+            <span>https://api.docuextract.com/v1/documents</span>
+            <button onclick="copyText('https://api.docuextract.com/v1/documents')" title="Copy"><i class="bi bi-clipboard"></i></button>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">API Key</label>
+          <div class="copy-box">
+            <span>dx_live_a1b2c3d4e5f6...</span>
+            <button onclick="copyText('dx_live_a1b2c3d4e5f6')" title="Copy"><i class="bi bi-clipboard"></i></button>
+          </div>
+        </div>
+        <label class="form-label small fw-semibold text-muted">Example Request</label>
+        <pre>curl -X POST https://api.docuextract.com/v1/documents \\
+  -H "Authorization: Bearer dx_live_a1b2c3d4e5f6" \\
+  -F "file=@document.pdf"</pre>`;
+
+    default:
+      return '';
+  }
+}
+
+function ingestUrl() {
+  const input = document.getElementById('ingest-url-input');
+  const url = input ? input.value.trim() : '';
+  if (!url) { showToast('Please enter a URL'); return; }
+  showToast('Fetching document from URL...');
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard'));
+}
+
+// ═══════════════════════════════════════════════════════════
+// Upload (file input)
+// ═══════════════════════════════════════════════════════════
+function setupUploadZone() {
+  const input = document.getElementById('file-input');
+  input.addEventListener('change', () => { handleFiles(input.files); input.value = ''; });
+}
+
+function handleFiles(files) {
+  for (const f of files) {
+    MOCK_DOCS.push({
+      id: MOCK_DOCS.length + 1, name: f.name, type: 'Unclassified',
+      status: 'processing', date: new Date().toISOString().slice(0,10), pages: 1,
+      extracted: {}, subjects: { contacts: [], entities: [], properties: [] },
+      activity: [
+        { time: ts(), event: 'Document Uploaded', user: 'John Doe' },
+        { time: ts(), event: 'Classification Started', user: 'System' },
+      ]
+    });
+  }
+  renderDashboard();
+}
+
+// ═══════════════════════════════════════════════════════════
+// Detail View
+// ═══════════════════════════════════════════════════════════
+function showDetail(id) {
+  currentDoc = MOCK_DOCS.find(d => d.id === id);
+  if (!currentDoc) return;
+  jsonVisible = false;
+  document.getElementById('view-dashboard').style.display = 'none';
+  document.getElementById('view-detail').style.display = '';
+  document.body.style.overflow = 'hidden';
+  document.getElementById('detail-doc-name').textContent = currentDoc.name;
+  document.getElementById('detail-doc-type').textContent = currentDoc.type;
+
+  // Reset tabs
+  document.querySelectorAll('#detail-tabs .tab-item').forEach(t => t.classList.remove('active'));
+  document.querySelector('#detail-tabs .tab-item[data-tab="extraction"]').classList.add('active');
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('d-none'));
+  document.getElementById('tab-extraction').classList.remove('d-none');
+
+  renderExtraction();
+  renderEntities();
+  renderActivity();
+  renderJSON();
+}
+
+// ═══════════════════════════════════════════════════════════
+// Tabs
+// ═══════════════════════════════════════════════════════════
+function setupTabs() {
+  document.getElementById('detail-tabs').addEventListener('click', e => {
+    const tab = e.target.closest('.tab-item');
+    if (!tab || !tab.dataset.tab) return;
+    jsonVisible = false;
+    document.querySelectorAll('#detail-tabs .tab-item').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('d-none'));
+    document.getElementById('tab-' + tab.dataset.tab).classList.remove('d-none');
+  });
+}
+
+function toggleJSON() {
+  jsonVisible = !jsonVisible;
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('d-none'));
+  if (jsonVisible) {
+    document.querySelectorAll('#detail-tabs .tab-item').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-json').classList.remove('d-none');
+    renderJSON();
+  } else {
+    const active = document.querySelector('#detail-tabs .tab-item.active');
+    if (active) {
+      document.getElementById('tab-' + active.dataset.tab).classList.remove('d-none');
+    } else {
+      document.querySelector('#detail-tabs .tab-item[data-tab="extraction"]').classList.add('active');
+      document.getElementById('tab-extraction').classList.remove('d-none');
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Datapoints Tab
+// ═══════════════════════════════════════════════════════════
+function renderExtraction() {
+  const el = document.getElementById('tab-extraction');
+  const entries = Object.entries(currentDoc.extracted);
+  if (entries.length === 0) {
+    el.innerHTML = '<p class="text-muted">No extracted data yet. Extraction may still be in progress.</p>';
+    return;
+  }
+
+  let html = `<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="section-label mb-0">Key Datapoints</div>
+    <button class="btn btn-outline-secondary btn-sm" style="border-radius:8px" onclick="addNewKey()">+ Add Field</button>
+  </div>`;
+
+  entries.forEach(([key, obj]) => {
+    html += `<div class="dp-card">
+      <div class="dp-header">
+        <span class="dp-label">${key.toUpperCase()}</span>
+        <span class="dp-confidence">${obj.confidence || 99}%</span>
+      </div>
+      <div class="dp-value">
+        <input value="${esc(obj.value)}" onchange="currentDoc.extracted['${esc(key)}'].value=this.value">
+      </div>
+    </div>`;
+  });
+
+  // Model Comparison section
+  const disagreements = entries.filter(([, obj]) => {
+    const vals = Object.values(obj.models || {});
+    return vals.length > 1 && !vals.every(v => v === vals[0]);
+  });
+
+  if (disagreements.length) {
+    html += `<div class="section-label mt-4">Model Comparison</div>`;
+    html += `<div class="table-responsive"><table class="table table-sm cmp-table mb-0">
+      <thead class="table-light"><tr><th>Field</th><th>Claude</th><th>Gemini</th><th>OpenAI</th></tr></thead><tbody>`;
+    disagreements.forEach(([key, obj]) => {
+      const m = obj.models || {};
+      const vals = [m.claude, m.gemini, m.openai];
+      // Find majority value
+      const freq = {};
+      vals.forEach(v => { freq[v] = (freq[v] || 0) + 1; });
+      const majority = Object.entries(freq).sort((a, b) => b[1] - a[1])[0][0];
+      const cellCls = v => v === majority ? 'cmp-val-match' : 'cmp-val-diff';
+      html += `<tr>
+        <td class="cmp-field">${key}</td>
+        <td class="${cellCls(m.claude)}">${esc(m.claude || '')}</td>
+        <td class="${cellCls(m.gemini)}">${esc(m.gemini || '')}</td>
+        <td class="${cellCls(m.openai)}">${esc(m.openai || '')}</td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+  }
+
+  el.innerHTML = html;
+}
+
+function addNewKey() {
+  const key = prompt('Enter new field name:');
+  if (!key || !key.trim()) return;
+  currentDoc.extracted[key.trim()] = { value: '', confidence: 0, models: { claude: '', gemini: '', openai: '' } };
+  renderExtraction();
+}
+
+function saveExtracted() {
+  currentDoc.activity.push({ time: ts(), event: 'Changes Saved', user: 'John Doe' });
+  showToast('Changes saved successfully');
+}
+
+// ═══════════════════════════════════════════════════════════
+// Entities Tab
+// ═══════════════════════════════════════════════════════════
+function renderEntities() {
+  const el = document.getElementById('tab-entities');
+  const s = currentDoc.subjects;
+  let html = '';
+
+  const sections = [
+    { key: 'contacts', label: 'People', icon: 'bi-person-fill', items: s.contacts },
+    { key: 'entities', label: 'Businesses', icon: 'bi-building', items: s.entities },
+    { key: 'properties', label: 'Properties', icon: 'bi-house-door-fill', items: s.properties },
+  ];
+
+  sections.forEach(sec => {
+    if (sec.items.length === 0) return;
+    html += `<div class="entity-section-label"><i class="bi ${sec.icon}"></i> ${sec.label}</div>`;
+    sec.items.forEach(item => {
+      html += `<div class="entity-card">
+        <div>
+          <div class="entity-name">${esc(item.name)}</div>
+          <div class="entity-role">${esc(item.role)}</div>
+        </div>
+        <span class="chevron"><i class="bi bi-chevron-right"></i></span>
+      </div>`;
+    });
+    html += '<div class="mb-4"></div>';
+  });
+
+  if (!html) html = '<p class="text-muted">No entities found.</p>';
+  el.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════
+// Activity Log Tab
+// ═══════════════════════════════════════════════════════════
+function renderActivity() {
+  const el = document.getElementById('tab-activity');
+  let html = '<div class="timeline">';
+  currentDoc.activity.forEach(a => {
+    const dt = a.time.replace(' ', 'T');
+    const d = new Date(dt);
+    const formatted = d.toLocaleDateString('en-US', { year:'numeric', month:'2-digit', day:'2-digit' })
+      + ' ' + d.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', hour12:true });
+    html += `<div class="timeline-item">
+      <div class="dot"></div>
+      <div class="event-title">${esc(a.event)}</div>
+      <div class="event-meta">
+        <i class="bi bi-clock"></i> ${formatted} &bull; ${esc(a.user)}
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════
+// JSON View
+// ═══════════════════════════════════════════════════════════
+function renderJSON() {
+  const doc = currentDoc;
+  if (!doc) return;
+  const obj = {
+    document: { name: doc.name, type: doc.type, status: doc.status, date: doc.date },
+    extractedData: {},
+    subjects: doc.subjects
+  };
+  Object.entries(doc.extracted).forEach(([k, v]) => { obj.extractedData[k] = v.value; });
+  const json = JSON.stringify(obj, null, 2);
+  document.getElementById('tab-json').innerHTML = `
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="section-label mb-0">JSON Output</div>
+      <button class="btn btn-outline-secondary btn-sm" style="border-radius:8px" onclick="copyJSON()"><i class="bi bi-clipboard me-1"></i>Copy</button>
+    </div>
+    <pre class="json-view">${syntaxHighlight(json)}</pre>`;
+}
+
+function copyJSON() {
+  const doc = currentDoc;
+  const obj = { document: { name: doc.name, type: doc.type, status: doc.status, date: doc.date }, extractedData: {}, subjects: doc.subjects };
+  Object.entries(doc.extracted).forEach(([k, v]) => { obj.extractedData[k] = v.value; });
+  navigator.clipboard.writeText(JSON.stringify(obj, null, 2)).then(() => showToast('Copied to clipboard'));
+}
+
+function syntaxHighlight(json) {
+  return json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"(\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?/g, m => {
+      if (/:$/.test(m)) return `<span class="key">${m.replace(/:$/,'')}</span>:`;
+      return `<span class="string">${m}</span>`;
+    })
+    .replace(/\b(true|false)\b/g,'<span class="bool">$1</span>')
+    .replace(/\bnull\b/g,'<span class="null">null</span>')
+    .replace(/\b(-?\d+\.?\d*([eE][+-]?\d+)?)\b/g,'<span class="number">$1</span>');
+}
+
+// ═══════════════════════════════════════════════════════════
+// Utilities
+// ═══════════════════════════════════════════════════════════
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function ts() { return new Date().toISOString().replace('T',' ').slice(0,19); }
+
+function fileIcon(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const map = {
+    pdf:  { cls: 'file-icon-pdf',  label: 'PDF' },
+    docx: { cls: 'file-icon-docx', label: 'DOC' },
+    doc:  { cls: 'file-icon-docx', label: 'DOC' },
+    csv:  { cls: 'file-icon-csv',  label: 'CSV' },
+    xlsx: { cls: 'file-icon-xlsx', label: 'XLS' },
+    xls:  { cls: 'file-icon-xlsx', label: 'XLS' },
+    png:  { cls: 'file-icon-png',  label: 'PNG' },
+    jpg:  { cls: 'file-icon-jpg',  label: 'JPG' },
+    jpeg: { cls: 'file-icon-jpg',  label: 'JPG' },
+    tiff: { cls: 'file-icon-tiff', label: 'TIF' },
+    tif:  { cls: 'file-icon-tiff', label: 'TIF' },
+  };
+  const m = map[ext] || { cls: 'file-icon-default', label: ext.toUpperCase().slice(0,3) || 'FILE' };
+  return `<span class="file-icon ${m.cls}">${m.label}</span>`;
+}
+
+function showToast(msg) {
+  let c = document.getElementById('toast-container');
+  if (!c) { c = document.createElement('div'); c.id='toast-container'; c.className='toast-container position-fixed bottom-0 end-0 p-3'; c.style.zIndex='1100'; document.body.appendChild(c); }
+  const id = 'toast-'+Date.now();
+  c.insertAdjacentHTML('beforeend',`<div id="${id}" class="toast align-items-center text-bg-dark border-0" role="alert"><div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>`);
+  const el = document.getElementById(id);
+  new bootstrap.Toast(el, { delay: 2500 }).show();
+  el.addEventListener('hidden.bs.toast', () => el.remove());
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

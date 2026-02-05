@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocuExtract — Ingestion Options</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+body { background: #f3f4f6; }
+
+/* ── Ingest Grid ── */
+.ingest-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+@media (max-width: 992px) { .ingest-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 768px) { .ingest-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .ingest-grid { grid-template-columns: 1fr; } }
+
+.ingest-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 20px 16px;
+  text-align: center;
+  cursor: pointer;
+  background: #fff;
+  transition: box-shadow .15s, border-color .15s;
+}
+.ingest-card:hover { box-shadow: 0 1px 4px rgba(0,0,0,.06); border-color: #d1d5db; }
+.ingest-card.active { border-color: #4f6ef7; box-shadow: 0 0 0 2px rgba(79,110,247,.15); }
+.ingest-card .ic-icon { font-size: 24px; color: #4f6ef7; margin-bottom: 8px; }
+.ingest-card .ic-title { font-size: 14px; font-weight: 600; color: #111827; }
+.ingest-card .ic-desc { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+
+/* ── Detail Panel ── */
+.ingest-detail {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  padding: 24px;
+  margin-bottom: 20px;
+  display: none;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.ingest-detail.open { display: block; }
+
+/* ── QR Code Placeholder ── */
+.qr-code { width: 160px; height: 160px; border: 1px solid #e5e7eb; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #fff; }
+.qr-code canvas { border-radius: 4px; }
+
+/* ── Cloud Provider Tiles ── */
+.cloud-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; max-width: 480px; }
+.cloud-tile {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: box-shadow .15s, border-color .15s;
+}
+.cloud-tile:hover { box-shadow: 0 1px 4px rgba(0,0,0,.06); border-color: #d1d5db; }
+.cloud-tile .ct-icon { font-size: 28px; margin-bottom: 6px; }
+.cloud-tile .ct-label { font-size: 12px; font-weight: 500; color: #374151; }
+
+/* ── Code Block ── */
+pre.api-code {
+  background: #1f2937;
+  color: #e5e7eb;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+pre.api-code .comment { color: #6b7280; }
+pre.api-code .string { color: #86efac; }
+pre.api-code .key { color: #93c5fd; }
+
+/* ── Attach Drop Zone ── */
+#attach-zone { border: 2px dashed #dee2e6; border-radius: 10px; padding: 32px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; }
+#attach-zone.dragover { border-color: #4f6ef7; background: #eef2ff; }
+
+/* ── Copy feedback ── */
+.copy-btn.copied { color: #16a34a !important; }
+</style>
+</head>
+<body>
+
+<div class="container-fluid p-4" style="max-width:1200px">
+  <h5 class="fw-semibold mb-3">Add Documents</h5>
+
+  <!-- Ingest Option Cards -->
+  <div class="ingest-grid" id="ingest-grid"></div>
+
+  <!-- Expandable Detail Panel -->
+  <div class="ingest-detail" id="ingest-detail"></div>
+</div>
+
+<input type="file" id="file-input" class="d-none" multiple>
+
+<script>
+const INGEST_OPTIONS = [
+  { id: 'attach',  icon: 'bi-paperclip',      title: 'Attach',         desc: 'Upload files directly' },
+  { id: 'url',     icon: 'bi-link-45deg',      title: 'URL',            desc: 'Fetch from a web address' },
+  { id: 'email',   icon: 'bi-envelope',        title: 'Email',          desc: 'Forward emails for processing' },
+  { id: 'chrome',  icon: 'bi-browser-chrome',  title: 'Chrome Plugin',  desc: 'Capture from your browser' },
+  { id: 'cloud',   icon: 'bi-cloud',           title: 'Cloud Connect',  desc: 'Link cloud storage' },
+  { id: 'mobile',  icon: 'bi-phone',           title: 'Mobile Capture', desc: 'Scan with your phone' },
+  { id: 'api',     icon: 'bi-code-slash',       title: 'API',            desc: 'Programmatic access' },
+];
+
+let activeIngest = null;
+
+function renderIngestGrid() {
+  const grid = document.getElementById('ingest-grid');
+  grid.innerHTML = INGEST_OPTIONS.map(o => `
+    <div class="ingest-card" data-id="${o.id}" onclick="handleIngestClick('${o.id}')">
+      <div class="ic-icon"><i class="bi ${o.icon}"></i></div>
+      <div class="ic-title">${o.title}</div>
+      <div class="ic-desc">${o.desc}</div>
+    </div>
+  `).join('');
+}
+
+function handleIngestClick(id) {
+  // Attach just opens file picker
+  if (id === 'attach') {
+    document.getElementById('file-input').click();
+    return;
+  }
+
+  const panel = document.getElementById('ingest-detail');
+
+  // Toggle off if clicking same card
+  if (activeIngest === id) {
+    activeIngest = null;
+    panel.classList.remove('open');
+    document.querySelectorAll('.ingest-card').forEach(c => c.classList.remove('active'));
+    return;
+  }
+
+  activeIngest = id;
+  document.querySelectorAll('.ingest-card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+  panel.innerHTML = DETAIL_RENDERERS[id]();
+  panel.classList.add('open');
+
+  // Post-render hooks
+  if (id === 'mobile') drawQR();
+  if (id === 'attach') setupAttachZone();
+}
+
+// ── Detail Renderers ──
+
+const DETAIL_RENDERERS = {
+  url: () => `
+    <h6 class="fw-semibold mb-1">Import from URL</h6>
+    <p class="text-muted small mb-3">Enter the URL of a document to fetch and process.</p>
+    <div class="d-flex gap-2" style="max-width:560px">
+      <input type="text" class="form-control" placeholder="https://example.com/document.pdf" id="url-input">
+      <button class="btn text-white" style="background:#4f6ef7;white-space:nowrap" onclick="fetchURL()">Fetch</button>
+    </div>
+    <div id="url-feedback" class="mt-2"></div>
+  `,
+
+  email: () => `
+    <h6 class="fw-semibold mb-1">Email Forwarding</h6>
+    <p class="text-muted small mb-3">Forward documents to this address and they'll be automatically processed.</p>
+    <div class="d-flex align-items-center gap-2 mb-2" style="max-width:560px">
+      <code class="bg-light border rounded px-3 py-2 flex-grow-1" style="font-size:14px">docs-abc123@ingest.docuextract.com</code>
+      <button class="btn btn-outline-secondary btn-sm copy-btn" onclick="copyText('docs-abc123@ingest.docuextract.com', this)"><i class="bi bi-clipboard me-1"></i>Copy</button>
+    </div>
+    <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>Attachments will be extracted automatically. Email body is stored as metadata.</p>
+  `,
+
+  chrome: () => `
+    <h6 class="fw-semibold mb-1">Chrome Extension</h6>
+    <p class="text-muted small mb-3">Capture documents, webpages, and screenshots directly from Chrome.</p>
+    <button class="btn text-white" style="background:#4f6ef7" onclick="alert('This would redirect to the Chrome Web Store.')">
+      <i class="bi bi-browser-chrome me-1"></i> Add to Chrome
+    </button>
+    <p class="text-muted small mt-2 mb-0">Right-click any page or PDF and select <strong>"Send to DocuExtract"</strong>.</p>
+  `,
+
+  cloud: () => `
+    <h6 class="fw-semibold mb-1">Cloud Connect</h6>
+    <p class="text-muted small mb-3">Connect a cloud storage provider to import documents.</p>
+    <div class="cloud-grid">
+      <div class="cloud-tile" onclick="alert('Google Drive OAuth flow would start here.')">
+        <div class="ct-icon" style="color:#4285F4"><i class="bi bi-google"></i></div>
+        <div class="ct-label">Google Drive</div>
+      </div>
+      <div class="cloud-tile" onclick="alert('Dropbox OAuth flow would start here.')">
+        <div class="ct-icon" style="color:#0061FF"><i class="bi bi-dropbox"></i></div>
+        <div class="ct-label">Dropbox</div>
+      </div>
+      <div class="cloud-tile" onclick="alert('OneDrive OAuth flow would start here.')">
+        <div class="ct-icon" style="color:#0078D4"><i class="bi bi-microsoft"></i></div>
+        <div class="ct-label">OneDrive</div>
+      </div>
+      <div class="cloud-tile" onclick="alert('Box OAuth flow would start here.')">
+        <div class="ct-icon" style="color:#0061D5"><i class="bi bi-box"></i></div>
+        <div class="ct-label">Box</div>
+      </div>
+    </div>
+  `,
+
+  mobile: () => `
+    <h6 class="fw-semibold mb-1">Mobile Capture</h6>
+    <p class="text-muted small mb-3">Scan the QR code with your phone to open the mobile capture tool.</p>
+    <div class="d-flex align-items-start gap-4">
+      <div class="qr-code"><canvas id="qr-canvas" width="140" height="140"></canvas></div>
+      <div>
+        <p class="small mb-2"><strong>How it works:</strong></p>
+        <ol class="small text-muted ps-3 mb-0" style="line-height:1.8">
+          <li>Scan the QR code with your phone's camera</li>
+          <li>Take a photo of the document</li>
+          <li>Crop and confirm the capture</li>
+          <li>Document appears here automatically</li>
+        </ol>
+      </div>
+    </div>
+  `,
+
+  api: () => `
+    <h6 class="fw-semibold mb-1">API Access</h6>
+    <p class="text-muted small mb-3">Send documents programmatically using our REST API.</p>
+    <div class="mb-3" style="max-width:560px">
+      <label class="form-label small fw-semibold">Endpoint</label>
+      <div class="d-flex align-items-center gap-2">
+        <code class="bg-light border rounded px-3 py-2 flex-grow-1" style="font-size:13px">POST https://api.docuextract.com/v1/documents</code>
+        <button class="btn btn-outline-secondary btn-sm copy-btn" onclick="copyText('https://api.docuextract.com/v1/documents', this)"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+    <div class="mb-3" style="max-width:560px">
+      <label class="form-label small fw-semibold">API Key</label>
+      <div class="d-flex align-items-center gap-2">
+        <input type="text" class="form-control form-control-sm font-monospace" value="dx_live_a1b2c3d4e5f6g7h8i9j0" readonly style="font-size:13px">
+        <button class="btn btn-outline-secondary btn-sm copy-btn" onclick="copyText('dx_live_a1b2c3d4e5f6g7h8i9j0', this)"><i class="bi bi-clipboard"></i></button>
+      </div>
+    </div>
+    <label class="form-label small fw-semibold">Example Request</label>
+    <pre class="api-code"><span class="comment"># Upload a document</span>
+curl -X POST https://api.docuextract.com/v1/documents \\
+  -H <span class="string">"Authorization: Bearer dx_live_a1b2c3d4..."</span> \\
+  -H <span class="string">"Content-Type: multipart/form-data"</span> \\
+  -F <span class="string">"file=@document.pdf"</span> \\
+  -F <span class="string">"type=auto"</span></pre>
+    <a href="#" class="small" style="color:#4f6ef7" onclick="event.preventDefault();alert('Full API docs would open here.')"><i class="bi bi-book me-1"></i>View full API documentation</a>
+  `,
+};
+
+// ── Helpers ──
+
+function fetchURL() {
+  const input = document.getElementById('url-input');
+  const fb = document.getElementById('url-feedback');
+  if (!input.value.trim()) { fb.innerHTML = '<span class="text-danger small">Please enter a URL.</span>'; return; }
+  fb.innerHTML = '<span class="text-muted small"><i class="bi bi-hourglass-split me-1"></i>Fetching document...</span>';
+  setTimeout(() => {
+    fb.innerHTML = '<span class="text-success small"><i class="bi bi-check-circle me-1"></i>Document fetched and queued for processing.</span>';
+  }, 1500);
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.classList.add('copied');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check me-1"></i>Copied';
+    setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+function drawQR() {
+  const canvas = document.getElementById('qr-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const size = 140;
+  const modules = 21;
+  const cellSize = Math.floor(size / modules);
+  const offset = Math.floor((size - cellSize * modules) / 2);
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#111827';
+
+  // Seed a pseudo-random pattern
+  const pattern = [];
+  let seed = 42;
+  const rand = () => { seed = (seed * 16807 + 0) % 2147483647; return seed / 2147483647; };
+
+  for (let r = 0; r < modules; r++) {
+    pattern[r] = [];
+    for (let c = 0; c < modules; c++) {
+      pattern[r][c] = rand() > 0.5 ? 1 : 0;
+    }
+  }
+
+  // Draw finder patterns (top-left, top-right, bottom-left)
+  function drawFinder(startR, startC) {
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        const outer = r === 0 || r === 6 || c === 0 || c === 6;
+        const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+        pattern[startR + r][startC + c] = (outer || inner) ? 1 : 0;
+      }
+    }
+  }
+  drawFinder(0, 0);
+  drawFinder(0, modules - 7);
+  drawFinder(modules - 7, 0);
+
+  // Render
+  for (let r = 0; r < modules; r++) {
+    for (let c = 0; c < modules; c++) {
+      if (pattern[r][c]) {
+        ctx.fillRect(offset + c * cellSize, offset + r * cellSize, cellSize, cellSize);
+      }
+    }
+  }
+}
+
+// ── Init ──
+renderIngestGrid();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
